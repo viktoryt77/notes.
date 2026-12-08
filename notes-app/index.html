@@ -1,0 +1,353 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black">
+<meta name="apple-mobile-web-app-title" content="notes.">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="icon" type="image/png" href="icon-192.png">
+<link rel="manifest" href="manifest.webmanifest">
+<title>notes.</title>
+<style>
+  *{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+  html,body{height:100%;background:#000;color:#fff;
+    font-family:-apple-system,BlinkMacSystemFont,"SF Pro Text","Helvetica Neue",Arial,sans-serif,
+      "Apple Color Emoji","Segoe UI Emoji","Noto Color Emoji";
+    -webkit-font-smoothing:antialiased}
+  body{overflow:hidden;overscroll-behavior:none}
+  button{background:none;border:0;color:inherit;font:inherit;cursor:pointer}
+  button:disabled{opacity:.18;cursor:default}
+  .screen{position:fixed;inset:0;display:flex;flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+  .hidden{display:none!important}
+
+  /* login */
+  #login{align-items:center;justify-content:center;background:#000;z-index:10}
+  #login form{width:min(280px,78vw);display:flex;flex-direction:column;gap:14px}
+  .brand{font-size:44px;font-weight:600;letter-spacing:-1.5px;margin-bottom:28px}
+  .field{background:transparent;border:0;border-bottom:1px solid #2a2a2a;border-radius:0;color:#fff;
+    font-size:17px;padding:12px 0;outline:0;-webkit-appearance:none;transition:border-color .2s}
+  .field:focus{border-color:#fff}
+  .field::placeholder{color:#555}
+  .enter{margin-top:22px;border:1px solid #fff;border-radius:999px;padding:13px;font-size:16px;transition:background .15s,color .15s}
+  .enter:active{background:#fff;color:#000}
+  #err{height:18px;font-size:13px;color:#777;text-align:center}
+  .shake{animation:shake .35s}
+  @keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+
+  /* day page */
+  header{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;height:64px;flex:none}
+  .arrow{height:56px;font-size:26px;font-weight:300;color:#bbb}
+  #dateBtn{display:flex;flex-direction:column;align-items:center;gap:2px}
+  #date{font-size:19px;font-weight:600;letter-spacing:.5px;font-variant-numeric:tabular-nums}
+  #wday{font-size:12px;color:#666;letter-spacing:.5px}
+  #editor{flex:1;width:100%;background:transparent;border:0;outline:0;resize:none;color:#fff;caret-color:#fff;
+    font:inherit;font-size:17px;line-height:1.6;padding:10px 22px 60px;-webkit-user-select:text;user-select:text}
+  #editor::placeholder{color:#3a3a3a}
+
+  /* calendar */
+  #cal{background:#000;z-index:5;opacity:0;visibility:hidden;transform:translateY(12px);
+    transition:opacity .2s,transform .2s,visibility .2s}
+  #cal.open{opacity:1;visibility:visible;transform:none}
+  .calTop{display:flex;justify-content:flex-end;height:56px;align-items:center;padding:0 10px}
+  #close{font-size:30px;font-weight:300;width:44px;height:44px;color:#bbb}
+  .monthNav{display:grid;grid-template-columns:56px 1fr 56px;align-items:center;margin-top:10px}
+  #month{justify-self:center;font-size:19px;font-weight:600;padding:8px 16px;border-radius:999px}
+  #month:active{background:#1a1a1a}
+  #month::after{content:" ▾";font-size:12px;color:#666}
+  #cal.months #month::after{content:" ▴"}
+  #cal.months .wk{visibility:hidden}
+  .grid.mgrid{grid-template-columns:repeat(3,1fr);row-gap:14px;column-gap:10px;padding:0 24px}
+  .mo{position:relative;height:56px;border-radius:999px;font-size:16px}
+  .mo:disabled{opacity:1;color:#262626}
+  .mo.today{box-shadow:inset 0 0 0 1px #fff}
+  .mo.sel{background:#fff;color:#000;font-weight:600}
+  .mo.has::after{content:"";position:absolute;bottom:8px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#fff}
+  .mo.sel.has::after{background:#000}
+  .wk,.grid{display:grid;grid-template-columns:repeat(7,1fr);padding:0 14px}
+  .wk{margin:22px 0 8px}
+  .wk span{text-align:center;font-size:12px;color:#555}
+  .grid{row-gap:6px}
+  .d{position:relative;aspect-ratio:1;max-height:52px;margin:auto;width:100%;max-width:46px;border-radius:50%;
+    font-size:16px;font-variant-numeric:tabular-nums;display:flex;align-items:center;justify-content:center}
+  .d:disabled{opacity:1;color:#262626}
+  .d.today{box-shadow:inset 0 0 0 1px #fff}
+  .d.sel{background:#fff;color:#000;font-weight:600}
+  .d.has::after{content:"";position:absolute;bottom:6px;left:50%;width:4px;height:4px;margin-left:-2px;border-radius:50%;background:#fff}
+  .d.sel.has::after{background:#000}
+  .calFoot{margin-top:auto;display:flex;justify-content:space-around;padding:18px 10px 22px}
+  .calFoot button{font-size:14px;color:#777;padding:10px}
+  .calFoot button:active{color:#fff}
+</style>
+</head>
+<body>
+
+<!-- login -->
+<section id="login" class="screen">
+  <form id="loginForm" autocomplete="off">
+    <div class="brand">notes.</div>
+    <input id="user" class="field" type="text" placeholder="username" autocapitalize="off" autocorrect="off" spellcheck="false">
+    <input id="pass" class="field" type="password" placeholder="password" inputmode="numeric">
+    <button class="enter" type="submit">enter</button>
+    <div id="err"></div>
+  </form>
+</section>
+
+<!-- day page -->
+<section id="app" class="screen hidden">
+  <header>
+    <button id="prev" class="arrow" aria-label="previous day">‹</button>
+    <button id="dateBtn" aria-label="open calendar"><span id="date"></span><span id="wday"></span></button>
+    <button id="next" class="arrow" aria-label="next day">›</button>
+  </header>
+  <textarea id="editor" placeholder="write…" spellcheck="true" writingsuggestions="false" autocomplete="off"></textarea>
+</section>
+
+<!-- calendar -->
+<section id="cal" class="screen">
+  <div class="calTop"><button id="close" aria-label="close calendar">×</button></div>
+  <div class="monthNav">
+    <button id="mPrev" class="arrow" aria-label="previous month">‹</button>
+    <button id="month" aria-label="pick month"></button>
+    <button id="mNext" class="arrow" aria-label="next month">›</button>
+  </div>
+  <div id="wk" class="wk"><span>m</span><span>t</span><span>w</span><span>t</span><span>f</span><span>s</span><span>s</span></div>
+  <div id="grid" class="grid"></div>
+  <div class="calFoot">
+    <button id="goToday">today</button>
+    <button id="exportBtn">export</button>
+    <button id="importBtn">import</button>
+    <button id="lockBtn">lock</button>
+  </div>
+  <input id="importFile" type="file" accept="application/json,.json" class="hidden">
+</section>
+
+<script>
+(() => {
+  const USER = 'vk', PASS = '02100';
+  const START = new Date(2026, 11, 8);          // 08-12-26, first day of the notebook
+  const PREFIX = 'notes.day.';
+  const DAYS = ['sunday','monday','tuesday','wednesday','thursday','friday','saturday'];
+  const MONTHS = ['january','february','march','april','may','june','july','august','september','october','november','december'];
+
+  const $ = id => document.getElementById(id);
+  const pad = n => String(n).padStart(2, '0');
+  const dayOnly = d => new Date(d.getFullYear(), d.getMonth(), d.getDate());
+  const keyOf = d => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
+  const labelOf = d => `${pad(d.getDate())}-${pad(d.getMonth() + 1)}-${String(d.getFullYear()).slice(2)}`;
+  const today = () => { const t = dayOnly(new Date()); return t < START ? new Date(START) : t; };
+  const same = (a, b) => keyOf(a) === keyOf(b);
+
+  const editor = $('editor');
+  let cur = today();
+  let onToday = true;
+  let viewMonth = new Date(cur.getFullYear(), cur.getMonth(), 1);
+  let saveTimer;
+
+  /* ---------- login ---------- */
+  function unlock() {
+    $('login').classList.add('hidden');
+    $('app').classList.remove('hidden');
+    goTo(today());
+  }
+  function lock() {
+    save();
+    sessionStorage.removeItem('notes.auth');
+    closeCal();
+    $('app').classList.add('hidden');
+    $('login').classList.remove('hidden');
+    $('user').value = ''; $('pass').value = ''; $('err').textContent = '';
+  }
+  $('loginForm').addEventListener('submit', e => {
+    e.preventDefault();
+    if ($('user').value === USER && $('pass').value === PASS) {
+      sessionStorage.setItem('notes.auth', '1');
+      $('user').blur(); $('pass').blur();
+      unlock();
+    } else {
+      const f = $('loginForm');
+      $('err').textContent = 'wrong.';
+      $('pass').value = '';
+      f.classList.remove('shake'); void f.offsetWidth; f.classList.add('shake');
+    }
+  });
+
+  /* ---------- day page ---------- */
+  function save() {
+    clearTimeout(saveTimer);
+    const k = PREFIX + keyOf(cur);
+    if (editor.value.trim()) localStorage.setItem(k, editor.value);
+    else localStorage.removeItem(k);
+  }
+  function goTo(d) {
+    save();
+    cur = d < START ? new Date(START) : dayOnly(d);
+    onToday = same(cur, today());
+    editor.value = localStorage.getItem(PREFIX + keyOf(cur)) || '';
+    $('date').textContent = labelOf(cur);
+    $('wday').textContent = onToday ? DAYS[cur.getDay()] + ' · today' : DAYS[cur.getDay()];
+    $('prev').disabled = cur <= START;
+    editor.scrollTop = 0;
+  }
+  const shift = n => goTo(new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + n));
+
+  editor.addEventListener('input', () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); });
+  editor.addEventListener('blur', save);
+  $('prev').onclick = () => shift(-1);
+  $('next').onclick = () => shift(1);
+  $('dateBtn').onclick = openCal;
+
+  // save when leaving the app; jump to the new day if the date changed while away
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) save();
+    else if (onToday && !same(cur, today()) && !$('app').classList.contains('hidden')) goTo(today());
+  });
+  window.addEventListener('pagehide', save);
+
+  /* ---------- calendar ---------- */
+  let monthMode = false;   // false = day grid, true = 12-month picker
+
+  function openCal() {
+    save();
+    editor.blur();
+    viewMonth = new Date(cur.getFullYear(), cur.getMonth(), 1);
+    setMonthMode(false);
+    $('cal').classList.add('open');
+  }
+  function closeCal() { $('cal').classList.remove('open'); }
+  function setMonthMode(on) {
+    monthMode = on;
+    $('cal').classList.toggle('months', on);
+    renderCal();
+  }
+
+  // which months contain at least one note, as "YYYY-MM"
+  function monthsWithNotes() {
+    const s = new Set();
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith(PREFIX)) s.add(k.slice(PREFIX.length, PREFIX.length + 7));
+    }
+    return s;
+  }
+
+  function renderMonths() {
+    const y = viewMonth.getFullYear();
+    $('month').textContent = String(y);
+    $('mPrev').disabled = y <= START.getFullYear();
+    const grid = $('grid');
+    grid.className = 'grid mgrid';
+    grid.innerHTML = '';
+    const t = today(), noted = monthsWithNotes();
+    MONTHS.forEach((name, m) => {
+      const b = document.createElement('button');
+      b.className = 'mo';
+      b.textContent = name.slice(0, 3);
+      if (y < START.getFullYear() || (y === START.getFullYear() && m < START.getMonth())) b.disabled = true;
+      if (y === t.getFullYear() && m === t.getMonth()) b.classList.add('today');
+      if (y === cur.getFullYear() && m === cur.getMonth()) b.classList.add('sel');
+      if (noted.has(`${y}-${pad(m + 1)}`)) b.classList.add('has');
+      b.onclick = () => { viewMonth = new Date(y, m, 1); setMonthMode(false); };
+      grid.appendChild(b);
+    });
+  }
+
+  function renderCal() {
+    if (monthMode) return renderMonths();
+    const y = viewMonth.getFullYear(), m = viewMonth.getMonth();
+    $('month').textContent = `${MONTHS[m]} ${y}`;
+    $('mPrev').disabled = y < START.getFullYear() || (y === START.getFullYear() && m <= START.getMonth());
+    const grid = $('grid');
+    grid.className = 'grid';
+    grid.innerHTML = '';
+    const offset = (new Date(y, m, 1).getDay() + 6) % 7;   // monday first
+    for (let i = 0; i < offset; i++) grid.appendChild(document.createElement('span'));
+    const count = new Date(y, m + 1, 0).getDate();
+    const t = today();
+    for (let n = 1; n <= count; n++) {
+      const d = new Date(y, m, n);
+      const b = document.createElement('button');
+      b.className = 'd';
+      b.textContent = n;
+      if (d < START) b.disabled = true;
+      if (same(d, t)) b.classList.add('today');
+      if (same(d, cur)) b.classList.add('sel');
+      if (localStorage.getItem(PREFIX + keyOf(d))) b.classList.add('has');
+      b.onclick = () => { goTo(d); closeCal(); };
+      grid.appendChild(b);
+    }
+  }
+  // arrows / swipes move one month in the day grid, one year in the month picker
+  function step(dir) {
+    if (dir < 0 && $('mPrev').disabled) return;
+    viewMonth = monthMode
+      ? new Date(viewMonth.getFullYear() + dir, viewMonth.getMonth(), 1)
+      : new Date(viewMonth.getFullYear(), viewMonth.getMonth() + dir, 1);
+    renderCal();
+  }
+  $('mPrev').onclick = () => step(-1);
+  $('mNext').onclick = () => step(1);
+  $('month').onclick = () => setMonthMode(!monthMode);
+
+  let touchX = null, touchY = 0;
+  $('cal').addEventListener('touchstart', e => { touchX = e.touches[0].clientX; touchY = e.touches[0].clientY; }, { passive: true });
+  $('cal').addEventListener('touchend', e => {
+    if (touchX === null) return;
+    const dx = e.changedTouches[0].clientX - touchX, dy = e.changedTouches[0].clientY - touchY;
+    touchX = null;
+    if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(dy) * 1.5) step(dx < 0 ? 1 : -1);
+  }, { passive: true });
+  $('close').onclick = closeCal;
+  $('goToday').onclick = () => { goTo(today()); closeCal(); };
+  $('lockBtn').onclick = lock;
+
+  /* ---------- backup ---------- */
+  $('exportBtn').onclick = async () => {
+    save();
+    const data = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith(PREFIX)) data[k.slice(PREFIX.length)] = localStorage.getItem(k);
+    }
+    const name = `notes-backup-${keyOf(dayOnly(new Date()))}.json`;
+    const file = new File([JSON.stringify(data, null, 2)], name, { type: 'application/json' });
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try { await navigator.share({ files: [file], title: name }); return; } catch (e) { if (e.name === 'AbortError') return; }
+    }
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(file); a.download = name;
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 5000);
+  };
+  $('importBtn').onclick = () => $('importFile').click();
+  $('importFile').onchange = async e => {
+    const f = e.target.files[0];
+    e.target.value = '';
+    if (!f) return;
+    try {
+      const data = JSON.parse(await f.text());
+      let n = 0;
+      for (const [k, v] of Object.entries(data)) {
+        if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'string' && v.trim()) {
+          localStorage.setItem(PREFIX + k, v); n++;
+        }
+      }
+      goTo(cur); renderCal();
+      alert(`imported ${n} day${n === 1 ? '' : 's'}.`);
+    } catch { alert('that file is not a notes. backup.'); }
+  };
+
+  /* ---------- start ---------- */
+  if (navigator.storage && navigator.storage.persist) navigator.storage.persist();
+  if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
+    navigator.serviceWorker.register('sw.js').catch(() => {});
+  }
+  if (sessionStorage.getItem('notes.auth') === '1') unlock();
+})();
+</script>
+</body>
+</html>
