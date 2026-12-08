@@ -1,6 +1,6 @@
 // Offline cache for notes. — bump VERSION when you change any file.
 // Pages load fresh from the network when online (so updates show up), and from the cache when offline.
-const VERSION = 'notes-v3';
+const VERSION = 'notes-v4';
 const FILES = ['./', './index.html', './manifest.webmanifest', './icon-180.png', './icon-192.png', './icon-512.png'];
 
 self.addEventListener('install', e => {

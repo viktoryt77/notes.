@@ -149,6 +149,67 @@
   let saveTimer;
   let loaded = false;     // true once the editor holds the stored text of `cur`; never save before that
 
+  /* ---------- storage ----------
+     Every note is written twice: localStorage (instant) and IndexedDB (durable, survives iOS
+     killing the app). Each write carries a timestamp; on start the newer copy wins in both. */
+  const TPREFIX = 'notes.time.';
+  let db = null;
+
+  function openDB() {
+    return new Promise(res => {
+      try {
+        const r = indexedDB.open('notes', 1);
+        r.onupgradeneeded = () => r.result.createObjectStore('days');
+        r.onsuccess = () => res(r.result);
+        r.onerror = r.onblocked = () => res(null);
+      } catch { res(null); }
+    });
+  }
+  function idbPut(k, rec) {
+    if (!db) return;
+    try { db.transaction('days', 'readwrite').objectStore('days').put(rec, k); } catch {}
+  }
+  function idbAll() {
+    return new Promise(res => {
+      const out = {};
+      if (!db) return res(out);
+      try {
+        const req = db.transaction('days', 'readonly').objectStore('days').openCursor();
+        req.onsuccess = () => { const c = req.result; if (c) { out[c.key] = c.value; c.continue(); } else res(out); };
+        req.onerror = () => res(out);
+      } catch { res(out); }
+    });
+  }
+  function lsWrite(k, text, t) {
+    try {
+      if (text.trim()) localStorage.setItem(PREFIX + k, text); else localStorage.removeItem(PREFIX + k);
+      localStorage.setItem(TPREFIX + k, String(t));
+    } catch {}
+  }
+  function setNote(k, text) {
+    const t = Date.now();
+    lsWrite(k, text, t);
+    idbPut(k, { text, t });
+  }
+  const getNote = k => localStorage.getItem(PREFIX + k) || '';
+
+  async function syncStores() {
+    db = await openDB();
+    const all = await idbAll();
+    const keys = new Set(Object.keys(all));
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k.startsWith(PREFIX)) keys.add(k.slice(PREFIX.length));
+      else if (k.startsWith(TPREFIX)) keys.add(k.slice(TPREFIX.length));
+    }
+    for (const k of keys) {
+      const lsT = +localStorage.getItem(TPREFIX + k) || 0, ls = getNote(k), rec = all[k];
+      if (rec && rec.t > lsT) lsWrite(k, rec.text, rec.t);              // localStorage lost or stale → restore
+      else if (rec ? lsT > rec.t : ls) idbPut(k, { text: ls, t: lsT || 1 }); // durable copy missing or stale
+    }
+  }
+  const ready = syncStores();
+
   /* ---------- login ---------- */
   function unlock() {
     $('login').classList.add('hidden');
@@ -168,7 +229,7 @@
     if ($('user').value === USER && $('pass').value === PASS) {
       sessionStorage.setItem('notes.auth', '1');
       $('user').blur(); $('pass').blur();
-      unlock();
+      ready.then(unlock);
     } else {
       const f = $('loginForm');
       $('err').textContent = 'wrong.';
@@ -181,15 +242,14 @@
   function save() {
     clearTimeout(saveTimer);
     if (!loaded) return;
-    const k = PREFIX + keyOf(cur);
-    if (editor.value.trim()) localStorage.setItem(k, editor.value);
-    else localStorage.removeItem(k);
+    const k = keyOf(cur);
+    if (editor.value !== getNote(k)) setNote(k, editor.value);
   }
   function goTo(d) {
     save();
     cur = d < START ? new Date(START) : dayOnly(d);
     onToday = same(cur, today());
-    editor.value = localStorage.getItem(PREFIX + keyOf(cur)) || '';
+    editor.value = getNote(keyOf(cur));
     loaded = true;
     $('date').textContent = labelOf(cur);
     $('wday').textContent = onToday ? DAYS[cur.getDay()] + ' · today' : DAYS[cur.getDay()];
@@ -198,7 +258,7 @@
   }
   const shift = n => goTo(new Date(cur.getFullYear(), cur.getMonth(), cur.getDate() + n));
 
-  editor.addEventListener('input', () => { clearTimeout(saveTimer); saveTimer = setTimeout(save, 250); });
+  editor.addEventListener('input', save);   // save on every keystroke
   editor.addEventListener('blur', save);
   $('prev').onclick = () => shift(-1);
   $('next').onclick = () => shift(1);
@@ -336,7 +396,7 @@
       let n = 0;
       for (const [k, v] of Object.entries(data)) {
         if (/^\d{4}-\d{2}-\d{2}$/.test(k) && typeof v === 'string' && v.trim()) {
-          localStorage.setItem(PREFIX + k, v); n++;
+          setNote(k, v); n++;
         }
       }
       loaded = false;            // don't let the old on-screen text overwrite what was just imported
@@ -350,7 +410,7 @@
   if ('serviceWorker' in navigator && location.protocol.startsWith('http')) {
     navigator.serviceWorker.register('sw.js').catch(() => {});
   }
-  if (sessionStorage.getItem('notes.auth') === '1') unlock();
+  if (sessionStorage.getItem('notes.auth') === '1') ready.then(unlock);
 })();
 </script>
 </body>
